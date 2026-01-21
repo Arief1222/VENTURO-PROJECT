@@ -1,0 +1,109 @@
+package {{.FeatureName}}
+
+import (
+	"net/http"
+	"venturo-go-skeleton/internal/db/models"
+	"venturo-go-skeleton/pkg/utils"
+{{if .RequiresTimeImport}}
+	"time"
+{{end}}
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type {{.EntityName}}Service struct {
+	repo *{{.EntityName}}Repository
+}
+
+func New{{.EntityName}}Service(repo *{{.EntityName}}Repository) *{{.EntityName}}Service {
+	return &{{.EntityName}}Service{
+		repo: repo,
+	}
+}
+
+func (s *{{.EntityName}}Service) Create{{.EntityName}}(req Create{{.EntityName}}Request) (*models.{{.EntityName}}, error) {
+	{{.EntityLower}} := req.ToModel()
+
+	if err := s.repo.Create{{.EntityName}}({{.EntityLower}}); err != nil {
+		return nil, utils.NewError("Failed to create {{.EntityLower}}", err).SetCode(http.StatusInternalServerError)
+	}
+
+	return {{.EntityLower}}, nil
+}
+
+func (s *{{.EntityName}}Service) Get{{.EntityPlural}}(query List{{.EntityPlural}}Query) (*utils.PaginatedResult[{{.EntityName}}Response], error) {
+	result, err := s.repo.Get{{.EntityPlural}}WithFilters(query)
+	if err != nil {
+		return nil, utils.NewError("Failed to retrieve {{.EntityLowerPlural}}", err).SetCode(http.StatusInternalServerError)
+	}
+
+	return utils.TransformPaginated(result, func({{.EntityLower}} models.{{.EntityName}}) {{.EntityName}}Response {
+		return {{.EntityName}}Response{}.FromModel(&{{.EntityLower}})
+	}), nil
+}
+
+func (s *{{.EntityName}}Service) Get{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) (*{{.EntityName}}Response, error) {
+	{{.EntityLower}}, err := s.repo.Get{{.EntityName}}WithRelations({{.EntityLower}}ID)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, utils.NewError("{{.EntityName}} not found", nil).SetCode(http.StatusNotFound)
+		}
+		return nil, utils.NewError("Database error", err).SetCode(http.StatusInternalServerError)
+	}
+
+    resp := {{.EntityName}}Response{}.FromModel({{.EntityLower}})
+	return &resp, nil
+}
+
+func (s *{{.EntityName}}Service) Update{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}, req Update{{.EntityName}}Request) (*models.{{.EntityName}}, error) {
+	{{.EntityLower}}, err := s.repo.Get{{.EntityName}}ByID({{.EntityLower}}ID)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, utils.NewError("{{.EntityName}} not found", nil).SetCode(http.StatusNotFound)
+		}
+		return nil, utils.NewError("Database error", err).SetCode(http.StatusInternalServerError)
+	}
+
+	req.UpdateModel({{.EntityLower}})
+	if err := s.repo.Update{{.EntityName}}({{.EntityLower}}); err != nil {
+		return nil, utils.NewError("Failed to update {{.EntityLower}}", err).SetCode(http.StatusInternalServerError)
+	}
+
+	updated{{.EntityName}}, err := s.repo.Get{{.EntityName}}WithRelations({{.EntityLower}}ID)
+	if err != nil {
+		return nil, utils.NewError("Database error", err).SetCode(http.StatusInternalServerError)
+	}
+
+	return updated{{.EntityName}}, nil
+}
+
+func (s *{{.EntityName}}Service) Delete{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) error {
+	_, err := s.repo.Get{{.EntityName}}ByID({{.EntityLower}}ID)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return utils.NewError("{{.EntityName}} not found", err).SetCode(http.StatusNotFound)
+		}
+		return utils.NewError("Database error", err).SetCode(http.StatusInternalServerError)
+	}
+
+	if err := s.repo.Delete{{.EntityName}}({{.EntityLower}}ID); err != nil {
+		return utils.NewError("Failed to delete {{.EntityLower}}", err).SetCode(http.StatusInternalServerError)
+	}
+
+	return nil
+}
+
+{{if .HasSoftDelete}}
+func (s *{{.EntityName}}Service) Restore{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) (*models.{{.EntityName}}, error) {
+	if err := s.repo.Restore{{.EntityName}}({{.EntityLower}}ID); err != nil {
+		return nil, utils.NewError("Failed to restore {{.EntityLower}}", err).SetCode(http.StatusInternalServerError)
+	}
+
+	{{.EntityLower}}, err := s.repo.Get{{.EntityName}}WithRelations({{.EntityLower}}ID)
+	if err != nil {
+		return nil, utils.NewError("Database error", err).SetCode(http.StatusInternalServerError)
+	}
+
+	return {{.EntityLower}}, nil
+}
+{{end}}

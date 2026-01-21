@@ -1,0 +1,87 @@
+package {{.FeatureName}}
+
+import (
+	"strings"
+	"venturo-go-skeleton/internal/db/models"
+	"venturo-go-skeleton/pkg/utils"
+{{if .RequiresTimeImport}}
+	"time"
+{{end}}
+	"github.com/google/uuid"
+
+	"gorm.io/gorm"
+)
+
+type {{.EntityName}}Repository struct {
+	db *gorm.DB
+}
+
+func New{{.EntityName}}Repository(db *gorm.DB) *{{.EntityName}}Repository {
+	return &{{.EntityName}}Repository{
+		db: db,
+	}
+}
+
+func (r *{{.EntityName}}Repository) Create{{.EntityName}}({{.EntityLower}} *models.{{.EntityName}}) error {
+	return r.db.Create({{.EntityLower}}).Error
+}
+
+func (r *{{.EntityName}}Repository) Get{{.EntityName}}ByID({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) (*models.{{.EntityName}}, error) {
+	var {{.EntityLower}} models.{{.EntityName}}
+	err := r.db.First(&{{.EntityLower}}, {{.EntityLower}}ID).Error
+	if err != nil {
+		return nil, err
+	}
+	return &{{.EntityLower}}, nil
+}
+
+func (r *{{.EntityName}}Repository) Get{{.EntityName}}WithRelations({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) (*models.{{.EntityName}}, error) {
+	var {{.EntityLower}} models.{{.EntityName}}
+	db := r.db{{range .Relationships}}{{if .IsPreloadable}}.Preload("{{.Name}}"){{end}}{{end}}
+	err := db.First(&{{.EntityLower}}, {{.EntityLower}}ID).Error
+	if err != nil {
+		return nil, err
+	}
+	return &{{.EntityLower}}, nil
+}
+
+func (r *{{.EntityName}}Repository) Get{{.EntityPlural}}WithFilters(query List{{.EntityPlural}}Query) (*utils.PaginatedResult[models.{{.EntityName}}], error) {
+	var {{.EntityLowerPlural}} []models.{{.EntityName}}
+
+	db := r.build{{.EntityName}}Query(query)
+
+	return utils.ExecutePagination(db, query.GetPage(), query.GetLimit(), &{{.EntityLowerPlural}})
+}
+
+func (r *{{.EntityName}}Repository) build{{.EntityName}}Query(query List{{.EntityPlural}}Query) *gorm.DB {
+	db := r.db.Model(&models.{{.EntityName}}{})
+
+	if query.Search != "" {
+		searchTerm := "%" + query.Search + "%"
+		{{if .SearchableFields}}searchConditions := []string{}
+		searchValues := []interface{}{}
+		{{range .SearchableFields}}
+		searchConditions = append(searchConditions, "{{.DBName}} LIKE ?")
+		searchValues = append(searchValues, searchTerm)
+		{{end}}
+		if len(searchConditions) > 0 {
+			db = db.Where(strings.Join(searchConditions, " OR "), searchValues...)
+		}{{else}}db = db.Where("name LIKE ?", searchTerm){{end}}
+	}
+
+	{{if .HasTimestamps}}return db.Order("created_at DESC"){{else}}return db{{end}}
+}
+
+func (r *{{.EntityName}}Repository) Update{{.EntityName}}({{.EntityLower}} *models.{{.EntityName}}) error {
+	return r.db.Save({{.EntityLower}}).Error
+}
+
+func (r *{{.EntityName}}Repository) Delete{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) error {
+	return r.db.Delete(&models.{{.EntityName}}{}, {{.EntityLower}}ID).Error
+}
+
+{{if .HasSoftDelete}}
+func (r *{{.EntityName}}Repository) Restore{{.EntityName}}({{.EntityLower}}ID {{if .HasUUIDPrimaryKey}}uuid.UUID{{else}}uint{{end}}) error {
+	return r.db.Unscoped().Model(&models.{{.EntityName}}{}).Where("id = ?", {{.EntityLower}}ID).Update("deleted_at", nil).Error
+}
+{{end}}

@@ -1,0 +1,24 @@
+package {{.FeatureName}}
+
+import (
+	"venturo-go-skeleton/internal/config"
+
+	"venturo-go-skeleton/pkg/validator"
+	"gorm.io/gorm"
+)
+
+type {{.EntityName}}Feature struct {
+	Handler *{{.EntityName}}Handler
+}
+
+func New{{.EntityName}}Feature(db *gorm.DB, cfg *config.Config) *{{.EntityName}}Feature {
+	validator := validator.Get()
+
+	repo := New{{.EntityName}}Repository(db)
+	svc := New{{.EntityName}}Service(repo)
+	h := New{{.EntityName}}Handler(svc, validator)
+
+	return &{{.EntityName}}Feature{
+		Handler: h,
+	}
+}

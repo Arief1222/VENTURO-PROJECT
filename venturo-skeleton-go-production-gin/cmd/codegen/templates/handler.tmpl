@@ -1,0 +1,118 @@
+package {{.FeatureName}}
+
+import (
+	"net/http"
+	httputils "venturo-go-skeleton/pkg/http"
+{{if .RequiresTimeImport}}
+	"time"
+{{end}}
+{{if .RequiresUUIDImport}}
+	"github.com/google/uuid"
+{{end}}
+
+	"github.com/gin-gonic/gin"
+	"venturo-go-skeleton/pkg/validator"
+)
+
+type {{.EntityName}}Handler struct {
+	service   *{{.EntityName}}Service
+	validator validator.Validator
+}
+
+func New{{.EntityName}}Handler(service *{{.EntityName}}Service, validator validator.Validator) *{{.EntityName}}Handler {
+	return &{{.EntityName}}Handler{
+		service:   service,
+		validator: validator,
+	}
+}
+
+func (h *{{.EntityName}}Handler) Create{{.EntityName}}(c *gin.Context) {
+	var req Create{{.EntityName}}Request
+	if err := httputils.BindAndValidate(c, h.validator, &req); err != nil {
+		return
+	}
+
+	{{.EntityLower}}, err := h.service.Create{{.EntityName}}(req)
+	if err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to create {{.EntityLower}}")
+		return
+	}
+
+	httputils.SuccessResponse(c, http.StatusCreated, "{{.EntityName}} created successfully", {{.EntityName}}Response{}.FromModel({{.EntityLower}}))
+}
+
+func (h *{{.EntityName}}Handler) Get{{.EntityPlural}}(c *gin.Context) {
+	var query List{{.EntityPlural}}Query
+	if err := httputils.BindAndValidate(c, h.validator, &query); err != nil {
+		return
+	}
+
+	{{.EntityLowerPlural}}, err := h.service.Get{{.EntityPlural}}(query)
+	if err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to fetch {{.EntityLowerPlural}}")
+		return
+	}
+
+	httputils.PaginationResponse(c, {{.EntityLowerPlural}})
+}
+
+func (h *{{.EntityName}}Handler) Get{{.EntityName}}(c *gin.Context) {
+	var params {{if .HasUUIDPrimaryKey}}httputils.ParamsID{{else}}httputils.ParamsUint{{end}}
+	if err := httputils.BindAndValidate(c, h.validator, &params); err != nil {
+		return
+	}
+
+	{{.EntityLower}}, err := h.service.Get{{.EntityName}}(params.GetID())
+	if err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to get {{.EntityLower}}")
+		return
+	}
+
+	httputils.SuccessResponse(c, http.StatusOK, "{{.EntityName}} retrieved successfully", {{.EntityLower}})
+}
+
+func (h *{{.EntityName}}Handler) Update{{.EntityName}}(c *gin.Context) {
+	var req Update{{.EntityName}}Request
+	if err := httputils.BindAndValidate(c, h.validator, &req); err != nil {
+		return
+	}
+
+	{{.EntityLower}}, err := h.service.Update{{.EntityName}}(req.ID, req)
+	if err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to update {{.EntityLower}}")
+		return
+	}
+
+	httputils.SuccessResponse(c, http.StatusOK, "{{.EntityName}} updated successfully", {{.EntityName}}Response{}.FromModel({{.EntityLower}}))
+}
+
+func (h *{{.EntityName}}Handler) Delete{{.EntityName}}(c *gin.Context) {
+	var params {{if .HasUUIDPrimaryKey}}httputils.ParamsID{{else}}httputils.ParamsUint{{end}}
+	if err := httputils.BindAndValidate(c, h.validator, &params); err != nil {
+		return
+	}
+
+	if err := h.service.Delete{{.EntityName}}(params.GetID()); err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to delete {{.EntityLower}}")
+		return
+	}
+
+	httputils.SuccessResponse(c, http.StatusOK, "{{.EntityName}} deleted successfully", nil)
+}
+
+{{if .HasSoftDelete}}
+func (h *{{.EntityName}}Handler) Restore{{.EntityName}}(c *gin.Context) {
+	var params {{if .HasUUIDPrimaryKey}}httputils.ParamsID{{else}}httputils.ParamsUint{{end}}
+	if err := httputils.BindAndValidate(c, h.validator, &params); err != nil {
+		return
+	}
+
+	{{.EntityLower}}, err := h.service.Restore{{.EntityName}}(params.GetID())
+	if err != nil {
+		httputils.ResponseServiceError(c, err, "Failed to restore {{.EntityLower}}")
+		return
+	}
+
+	httputils.SuccessResponse(c, http.StatusOK, "{{.EntityName}} restored successfully", {{.EntityName}}Response{}.FromModel({{.EntityLower}}))
+}
+{{end}}

@@ -1,0 +1,92 @@
+run:
+  timeout: 5m
+  issues-exit-code: 1
+  tests: true
+
+output:
+  formats:
+    colored-line-number:
+  print-issued-lines: true
+  print-linter-name: true
+
+linters:
+  enable:
+    - errcheck          # Check for unchecked errors
+    - gosimple          # Simplify code
+    - govet             # Go vet
+    - ineffassign       # Detect ineffectual assignments
+    - staticcheck       # Static analysis
+    - unused            # Detect unused constants, variables, functions and types
+    - misspell          # Detect misspelled English words
+    - gofmt             # Check if code is formatted with gofmt
+    - goimports         # Check if imports are sorted
+    - goconst           # Find repeated strings that could be replaced by a constant
+    - unconvert         # Remove unnecessary type conversions
+
+  disable:
+    - typecheck         # Disable typecheck as it's covered by go build
+    - dupl              # Disable code duplication (CRUD handlers are similar)
+    - prealloc          # Disable preallocation suggestions
+    - gocritic          # Disable for now (too many style suggestions)
+    - gocyclo           # Disable cyclomatic complexity (handlers are complex)
+    - lll               # Disable line length (HTML templates are long)
+    - unparam           # Disable unused parameter (GORM hooks need them)
+    - nakedret          # Disable naked return warnings
+    - revive            # Disable revive linter (too many style opinions)
+
+linters-settings:
+  errcheck:
+    check-type-assertions: false  # Disable type assertion checks
+    check-blank: true
+    exclude-functions:
+      - fmt.Print
+      - fmt.Println
+      - fmt.Printf
+      - github.com/joho/godotenv.Load
+
+  gofmt:
+    simplify: true
+
+  goimports:
+    local-prefixes: venturo-go-skeleton
+
+  goconst:
+    min-len: 3
+    min-occurrences: 3
+
+  misspell:
+    locale: US
+
+  unused:
+    check-exported: false
+
+issues:
+  exclude-dirs:
+    - migrations
+    - tmp
+    - tests
+
+  exclude-files:
+    - ".*_test.go"
+
+  exclude:
+    # Exclude error checks for defer statements and cleanup operations
+    - "Error return value of .((os\\.)?std(out|err)\\..*|.*Close|.*Flush|os\\.Remove(All)?|.*print.*|os\\.(Un)?Setenv). is not checked"
+    
+    # Exclude common false positives for handlers
+    - "should have a package comment"
+    - "exported .* should have comment or be unexported"
+    
+    # Exclude type assertion errors in middleware and handlers (we control the flow)
+    - "Error return value is not checked.*c\\.Locals"
+    
+    # Exclude strconv.Atoi errors where we provide defaults
+    - "Error return value of.*strconv.Atoi.*is not checked"
+
+  max-same-issues: 50
+  new: false
+  max-issues-per-linter: 0
+
+severity:
+  default-severity: error
+  case-sensitive: false

@@ -1,0 +1,70 @@
+package {{.FeatureName}}
+
+import (
+	"venturo-go-skeleton/internal/db/models"
+{{range .Imports}}	{{.}}
+{{end}})
+
+type Create{{.EntityName}}Request struct {
+{{range .Fields}}{{if .IsCreateField}}	{{.Name}} {{.Type}} `json:"{{.JSONName}}"{{if .Validation}} validate:"{{.Validation}}"{{end}}`
+{{end}}{{end}}}
+
+func (r Create{{.EntityName}}Request) ToModel() *models.{{.EntityName}} {
+	{{.EntityLower}} := &models.{{.EntityName}}{
+		ID: uuid.New(),
+{{range .Fields}}{{if and .IsCreateField (ne .Name "ID")}}		{{.Name}}: r.{{.Name}},
+{{end}}{{end}}	}
+	return {{.EntityLower}}
+}
+
+type Update{{.EntityName}}Request struct {
+	ID uuid.UUID `uri:"id" validate:"required,uuid"`
+{{range .Fields}}{{if .IsUpdateField}}	{{.Name}} {{if .IsPointerType}}*{{end}}{{.Type}} `json:"{{.JSONName}}"{{if .Validation}} validate:"{{.Validation}}"{{end}}`
+{{end}}{{end}}}
+
+func (r Update{{.EntityName}}Request) UpdateModel({{.EntityLower}} *models.{{.EntityName}}) {
+{{range .Fields}}{{if .IsUpdateField}}{{if .IsPointerType}}	if r.{{.Name}} != nil {
+		{{$.EntityLower}}.{{.Name}} = *r.{{.Name}}
+	}{{else}}	// Non-pointer field: {{.Name}} of type {{.Type}}
+	// Note: Non-pointer fields are always set, consider making them pointers for partial updates{{end}}
+{{end}}{{end}}}
+
+type List{{.EntityPlural}}Query struct {
+	Page   int    `query:"page"`
+	Limit  int    `query:"limit"`
+	Search string `query:"search"`
+{{range .SearchableFields}}	{{.Name}} string `query:"{{.JSONName}}"`
+{{end}}}
+
+func (q List{{.EntityPlural}}Query) GetPage() int {
+	if q.Page <= 0 {
+		return 1
+	}
+	return q.Page
+}
+
+func (q List{{.EntityPlural}}Query) GetLimit() int {
+	if q.Limit <= 0 {
+		return 10
+	}
+	if q.Limit > 100 {
+		return 100
+	}
+	return q.Limit
+}
+
+func (q List{{.EntityPlural}}Query) GetOffset() int {
+	return (q.GetPage() - 1) * q.GetLimit()
+}
+
+// Response DTO
+type {{.EntityName}}Response struct {
+{{range .Fields}}{{if .IsResponseField}}	{{.Name}} {{.Type}} `json:"{{.JSONName}}"`
+{{end}}{{end}}}
+
+// FromModel converts a model to response format
+func ({{.EntityName}}Response) FromModel({{.EntityLower}} *models.{{.EntityName}}) {{.EntityName}}Response {
+	return {{.EntityName}}Response{
+{{range .Fields}}{{if .IsResponseField}}		{{.Name}}: {{$.EntityLower}}.{{.Name}},
+{{end}}{{end}}	}
+}

@@ -1,0 +1,27 @@
+package models
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type {{.Entity}} struct {
+	ID        uuid.UUID      `json:"id" gorm:"type:char(36);primaryKey"`
+	Name      string         `json:"name" gorm:"not null" validate:"required"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `json:"-" gorm:"index"`
+
+	// Add your custom fields here
+	// Example: Description string `json:"description" gorm:"type:text"`
+}
+
+
+func ({{.EntityLower}} *{{.Entity}}) BeforeCreate(tx *gorm.DB) error {
+	if {{.EntityLower}}.ID == uuid.Nil {
+		{{.EntityLower}}.ID = uuid.New()
+	}
+	return nil
+}
